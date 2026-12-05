@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iPad TTS Test</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; padding: 20px; line-height: 1.5; }
+    select, button, textarea { width: 100%; font-size: 16px; margin-top: 10px; padding: 10px; }
+    textarea { height: 110px; }
+  </style>
+</head>
+<body>
+  <h2>iPad SpeechSynthesis Ses Testi</h2>
+
+  <label for="voiceSelect">Ses Seçimi:</label>
+  <select id="voiceSelect"></select>
+
+  <textarea id="sampleText">Merhaba, bu bir iPad seslendirme testidir. Seçilen sesin doğru çalışıp çalışmadığını kontrol ediyoruz.</textarea>
+
+  <button id="speakBtn" type="button">Seslendir</button>
+  <button id="stopBtn" type="button">Durdur</button>
+  <p id="status"></p>
+
+  <script>
+    const voiceSelect = document.getElementById("voiceSelect");
+    const sampleText = document.getElementById("sampleText");
+    const speakBtn = document.getElementById("speakBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const statusEl = document.getElementById("status");
+    const STORAGE_KEY = "ipad_tts_test_voice";
+
+    let voices = [];
+
+    function populateVoices() {
+      voices = window.speechSynthesis.getVoices() || [];
+      const savedURI = localStorage.getItem(STORAGE_KEY);
+      voiceSelect.innerHTML = "";
+
+      const sorted = [...voices].sort((a, b) => {
+        const aTr = a.lang.toLowerCase().startsWith("tr") ? -1 : 0;
+        const bTr = b.lang.toLowerCase().startsWith("tr") ? -1 : 0;
+        return aTr - bTr || a.name.localeCompare(b.name);
+      });
+
+      sorted.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} (${v.lang})${v.default ? " [Varsayılan]" : ""}`;
+        if (v.voiceURI === savedURI) opt.selected = true;
+        voiceSelect.appendChild(opt);
+      });
+
+      statusEl.textContent = `Yüklenen ses sayısı: ${voices.length}`;
+    }
+
+    speechSynthesis.onvoiceschanged = populateVoices;
+    populateVoices();
+
+    voiceSelect.addEventListener("change", () => {
+      localStorage.setItem(STORAGE_KEY, voiceSelect.value);
+    });
+
+    speakBtn.addEventListener("click", () => {
+      const text = sampleText.value.trim();
+      if (!text) return;
+
+      speechSynthesis.cancel();
+      if (!voices.length) voices = speechSynthesis.getVoices() || [];
+
+      const selected = voices.find((v) => v.voiceURI === voiceSelect.value) || null;
+      const utter = new SpeechSynthesisUtterance(text);
+
+      if (selected) {
+        utter.voice = selected;
+        utter.lang = selected.lang;
+        statusEl.textContent = `Okuyan ses: ${selected.name} (${selected.lang})`;
+      } else {
+        utter.lang = "tr-TR";
+        statusEl.textContent = "Seçili ses bulunamadı, tarayıcı varsayılanı kullanılıyor.";
+      }
+
+      utter.onerror = (e) => {
+        statusEl.textContent = `Hata: ${e.error || "bilinmeyen"}`;
+      };
+
+      speechSynthesis.speak(utter);
+    });
+
+    stopBtn.addEventListener("click", () => {
+      speechSynthesis.cancel();
+      statusEl.textContent = "Durduruldu.";
+    });
+  </script>
+</body>
+</html>
